@@ -1,0 +1,65 @@
+import { db } from '@/lib/db';
+import { products, stockUpdates, sales, saleItems, tabs, users } from '@/drizzle/schema';
+import { eq, sql } from 'drizzle-orm';
+import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+
+export async function POST(req: Request, { params }: { params: { tabId: string } }) {
+  try {
+    const { cart, totalAmount } = await req.json(); // cart: [{ productId, quantity, name, retailPrice }]
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const [user] = await db.select().from(users).where(eq(users.email, session.user.email));
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+    const tabId = params.tabId;
+    // Start transaction
+    const result = await db.transaction(async (tx) => {
+      // 1. Update product stock and insert stock updates
+      for (const item of cart) {
+       
+        // Update product stock
+        await tx.update(products)
+          .set({ 
+            currentStock: sql`${products.currentStock} - ${item.quantity}`,
+            updatedAt: new Date()
+          })
+          .where(eq(products.id, item.productId));
+        // Insert stock update
+        await tx.insert(stockUpdates).values({
+          userId: user.id,
+          productId: item.productId,
+          quantity: -item.quantity, // negative for sale
+          reason: 'Sale',
+          createdAt: new Date(),
+        });
+      }
+      // 2. Insert sale
+      const [sale] = await tx.insert(sales).values({
+        userId: user.id,
+        totalAmount,
+        createdAt: new Date(),
+      }).returning();
+      // 3. Insert sale items
+      for (const item of cart) {
+        await tx.insert(saleItems).values({
+          saleId: sale.id,
+          productId: item.productId,
+          quantity: item.quantity,
+          priceEach: item.retailPrice,
+        });
+      }
+      // 4. Set tab status to closed
+      await tx.update(tabs).set({ status: 'closed', updatedAt: new Date() }).where(eq(tabs.id, tabId));
+      return { saleId: sale.id };
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error('Checkout failed:', error);
+    return NextResponse.json({ error: 'Checkout failed' }, { status: 500 });
+  }
+} 
