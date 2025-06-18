@@ -3,14 +3,12 @@ import { tabItems } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
-export async function DELETE(
-  req: Request,
-  { params }: { params: { tabItemId: string } }
-) {
+export async function DELETE(request: Request, context: { params: { tabItemId: string } }) {
+  const { tabItemId } = context.params;
   try {
     const [deletedItem] = await db
       .delete(tabItems)
-      .where(eq(tabItems.id, params.tabItemId))
+      .where(eq(tabItems.id, tabItemId))
       .returning();
 
     if (!deletedItem) {
