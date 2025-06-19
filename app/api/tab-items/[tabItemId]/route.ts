@@ -1,10 +1,12 @@
 import { db } from '@/lib/db';
 import { tabItems } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 
-export async function DELETE(request: Request, context: { params: { tabItemId: string } }) {
-  const { tabItemId } = context.params;
+export async function DELETE(req: NextRequest) {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/');
+  const tabItemId = parts[parts.length - 1];
   try {
     const [deletedItem] = await db
       .delete(tabItems)

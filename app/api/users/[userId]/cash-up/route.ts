@@ -1,15 +1,14 @@
 import { db } from '@/lib/db'
 import { sales } from '@/drizzle/schema'
-import { NextResponse } from 'next/server'
+import { NextResponse, NextRequest } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { eq, and, gte } from 'drizzle-orm'
 
-export async function GET(
-  request: Request,
-  context: { params: { userId: string } }
-) {
-  const { userId } = context.params;
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/');
+  const userId = parts[parts.length - 1];
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.email) {
