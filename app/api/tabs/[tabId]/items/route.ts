@@ -2,12 +2,12 @@
 import { db } from '@/lib/db';
 import { tabItems, products } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 
-export async function GET(
-  req: Request,
-  { params }: { params: { tabId: string } }
-) {
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/');
+  const tabId = parts[parts.length - 1];
   try {
     const items = await db
       .select({
@@ -20,7 +20,7 @@ export async function GET(
       })
       .from(tabItems)
       .leftJoin(products, eq(tabItems.productId, products.id))
-      .where(eq(tabItems.tabId, params.tabId));
+      .where(eq(tabItems.tabId, tabId));
 
     return NextResponse.json(items);
   } catch (error) {

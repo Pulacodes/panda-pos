@@ -1,11 +1,14 @@
 import { db } from '@/lib/db';
 import { products, stockUpdates, sales, saleItems, tabs, users } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 
-export async function POST(req: Request, { params }: { params: { tabId: string } }) {
+export async function POST(req: NextRequest) {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/');
+  const tabId = parts[parts.length - 1];
   try {
     const { cart, totalAmount } = await req.json(); // cart: [{ productId, quantity, name, retailPrice }]
     const session = await getServerSession(authOptions);
@@ -16,7 +19,7 @@ export async function POST(req: Request, { params }: { params: { tabId: string }
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
-    const tabId = params.tabId;
+   
     // Start transaction
     const result = await db.transaction(async (tx) => {
       // 1. Update product stock and insert stock updates
