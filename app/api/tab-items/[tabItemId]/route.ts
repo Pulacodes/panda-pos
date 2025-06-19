@@ -30,10 +30,10 @@ export async function DELETE(req: NextRequest) {
   }
 }
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { tabItemId: string } }
-) {
+export async function PATCH(req: NextRequest) {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/');
+  const tabItemId = parts[parts.length - 1];
   try {
     const { quantity } = await req.json();
 
@@ -49,7 +49,7 @@ export async function PATCH(
       .set({
         quantity
       })
-      .where(eq(tabItems.id, params.tabItemId))
+      .where(eq(tabItems.id, tabItemId))
       .returning();
 
     if (!updatedItem) {
