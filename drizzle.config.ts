@@ -4,8 +4,12 @@ import type { Config } from 'drizzle-kit';
 export default {
   schema: './drizzle/schema.ts',
   out: './drizzle/migrations',
-  driver: 'pg',
+  dialect: 'postgresql',
   dbCredentials: {
-    connectionString: process.env.DATABASE_URL!,
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT) || 6543,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME || 'postgres',
   },
 } satisfies Config;
