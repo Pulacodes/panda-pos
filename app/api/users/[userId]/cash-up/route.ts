@@ -7,8 +7,9 @@ import { eq, and, gte } from 'drizzle-orm'
 
 export async function GET(
   request: Request,
-  { params }: { params: { userId: string } }
+  context: { params: { userId: string } }
 ) {
+  const { userId } = context.params;
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.email) {
@@ -27,7 +28,7 @@ export async function GET(
       .from(sales)
       .where(
         and(
-          eq(sales.userId, params.userId),
+          eq(sales.userId, userId),
           gte(sales.createdAt, today)
         )
       )
