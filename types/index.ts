@@ -1,7 +1,7 @@
 export enum Roles {
   ADMIN = 'ADMIN',
   BARTENDER = 'BARTENDER',
-  WAITER = 'WAITER'
+  WAITRESS = 'Waitress'
 }
 
 export interface MenuItem {

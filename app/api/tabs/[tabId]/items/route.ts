@@ -7,10 +7,10 @@ import { NextResponse, NextRequest } from 'next/server';
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const parts = url.pathname.split('/');
-  const tabId = parts[parts.length - 1];
+  const tabId = parts[parts.length - 2]; // Get the second-to-last segment
+
   try {
-    const items = await db
-      .select({
+    const items = await db.select({
         tabItemId: tabItems.id,
         productId: products.id,
         productName: products.name,

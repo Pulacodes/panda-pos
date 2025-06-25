@@ -8,7 +8,7 @@ import { authOptions } from '@/lib/auth';
 export async function POST(req: NextRequest) {
   const url = new URL(req.url);
   const parts = url.pathname.split('/');
-  const tabId = parts[parts.length - 1];
+  const tabId = parts[parts.length - 2];
   try {
     const { cart, totalAmount } = await req.json(); // cart: [{ productId, quantity, name, retailPrice }]
     const session = await getServerSession(authOptions);

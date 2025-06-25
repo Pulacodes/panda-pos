@@ -122,7 +122,7 @@ const NightclubDashboard = () => {
       <div className="flex justify-between items-center">
         <div>
           <p className="text-gray-600 text-sm">{title}</p>
-          <h3 className="text-2xl font-bold text-black mt-2">${value.toLocaleString()}</h3>
+          <h3 className="text-2xl font-bold text-black mt-2">M{value.toLocaleString()}</h3>
           <div className={`flex items-center mt-2 ${change >= 0 ? 'text-chart-2' : 'text-destructive'}`}> 
             {change >= 0 ? <BsArrowUpShort size={20} /> : <BsArrowDownShort size={20} />}
             <span className="text-sm">{Math.abs(change)}%</span>
@@ -281,11 +281,11 @@ const NightclubDashboard = () => {
                   {filteredSalesData.slice(0, 5).map((item, index) => (
                     <tr key={index} className="border-b border-dark-border hover:bg-secondary">
                       <td className="py-3">{format(new Date(item.date), "MMM dd, yyyy")}</td>
-                      <td className="py-3 text-right">${item.totalRevenue.toLocaleString()}</td>
+                      <td className="py-3 text-right">M{item.totalRevenue.toLocaleString()}</td>
                       <td className="py-3 text-right">{item.ticketsSold}</td>
-                      <td className="py-3 text-right">${item.barSales.toLocaleString()}</td>
-                      <td className="py-3 text-right">${item.floorSales.toLocaleString()}</td>
-                      <td className="py-3 text-right">${item.avgCustomerSpend}</td>
+                      <td className="py-3 text-right">M{item.barSales.toLocaleString()}</td>
+                      <td className="py-3 text-right">M{item.floorSales.toLocaleString()}</td>
+                      <td className="py-3 text-right">M{item.avgCustomerSpend}</td>
                     </tr>
                   ))}
                 </tbody>

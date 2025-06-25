@@ -16,6 +16,9 @@ export default function TabList() {
   const [showNewTableModal, setShowNewTableModal] = useState(false);
   const [newTableName, setNewTableName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
 
   useEffect(() => {
     const fetchTabs = async () => {
@@ -58,24 +61,54 @@ export default function TabList() {
     setSelectedTabId(null);
   };
   
+  // Filtered tabs based on search and date
+  const filteredTabs = tabs.filter((tab) => {
+    const matchesSearch = tab.name.toLowerCase().includes(search.toLowerCase());
+    const createdAtDate = new Date(tab.createdAt);
+    const matchesStart = startDate ? createdAtDate >= new Date(startDate) : true;
+    const matchesEnd = endDate ? createdAtDate <= new Date(endDate) : true;
+    return matchesSearch && matchesStart && matchesEnd;
+  });
+
   if (selectedTabId) {
     return <NightclubOrders tabId={selectedTabId} onClose={handleCloseTab} />;
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
         <h2 className="text-xl font-bold">Open Tabs</h2>
-        <button
-          onClick={() => setShowNewTableModal(true)}
-          className="bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-opacity-90 transition-colors"
-        >
-          New Table
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 items-center">
+          <input
+            type="text"
+            placeholder="Search tabs..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+          />
+          <input
+            type="date"
+            value={startDate}
+            onChange={e => setStartDate(e.target.value)}
+            className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+          />
+          <input
+            type="date"
+            value={endDate}
+            onChange={e => setEndDate(e.target.value)}
+            className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+          />
+          <button
+            onClick={() => setShowNewTableModal(true)}
+            className="bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-opacity-90 transition-colors"
+          >
+            New Table
+          </button>
+        </div>
       </div>
 
       <ul className="space-y-2">
-        {tabs.map((tab) => (
+        {filteredTabs.length > 0 ? filteredTabs.map((tab) => (
           <li
             key={tab.id}
             className="p-4 border rounded shadow-sm bg-white dark:bg-gray-800 cursor-pointer hover:bg-gray-100"
@@ -84,7 +117,11 @@ export default function TabList() {
             <p className="font-semibold">{tab.name || 'Untitled Tab'}</p>
             <p className="text-sm text-gray-500">Opened at {new Date(tab.createdAt).toLocaleTimeString()}</p>
           </li>
-        ))}
+        )) : (
+          <div className='flex justify-between items-center'>
+            <h2 className='text-2xl text-gray-500 font-bold'>No open tabs</h2>
+          </div>
+        )}
       </ul>
 
       {/* New Table Modal */}

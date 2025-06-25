@@ -7,10 +7,22 @@ import Image from 'next/image';
 import InventoryManagement from './Inventory';
 import Orders from './Orders';
 import NightclubDashboard from './Analytics';
+import { useSession } from 'next-auth/react';
 import SwitchUsers from './SwitchUsers';
 
 const AdminDashboard = () => {
   const [activeSection, setActiveSection] = useState("dashboard");
+
+
+  const { data: session, status } = useSession();
+
+  if (status === "loading") {
+    return <div>Loading...</div>;
+  }
+
+  if (!session?.user?.email) {
+    return <div>Unauthorized</div>;
+  }
 
   const renderContent = () => {
     
@@ -37,12 +49,12 @@ const AdminDashboard = () => {
           <h2 className="text-3xl font-bold">Admin Dashboard</h2>
           <div className="flex items-center space-x-4">
             <div className="bg-dark-card px-4 py-2 rounded-lg">
-              <span className="text-accent-foreground">Admin</span>
+              <span className="text-accent-foreground">{session?.user?.name}</span>
             </div>
             <Image
               width={40}
               height={40}
-              src="/globe.svg"
+              src="/manager.png"
               alt="Admin profile"
               className="w-10 h-10 rounded-full"
             />

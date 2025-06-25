@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { FiShoppingCart, FiPrinter, FiTrash2, FiSearch, FiX } from "react-icons/fi";
 import Image from "next/image";
+import NightclubReceipt from "./Reciept";
 
 interface Product {
   id: number;
@@ -40,6 +41,7 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
   const [showModal, setShowModal] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [showReceipt, setShowReceipt] = useState(false);
 
   // Fetch existing tab items when component mounts
   useEffect(() => {
@@ -194,7 +196,7 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
   const grandTotal = totalAmount + tax;
 
   const handlePrint = () => {
-    window.print();
+    setShowReceipt(true);
   };
 
   const handleCheckout = async () => {
@@ -301,13 +303,13 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
 
           {/* Right Column - Cart */}
           <div className="lg:w-1/3">
-            <div className="bg-dark-card rounded-lg p-6 sticky top-4">
+            <div className="bg-gray-200 rounded-lg p-6 sticky top-4">
               <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
                 <FiShoppingCart /> Cart
               </h2>
 
               {cart.length === 0 ? (
-                <p className="text-accent text-center py-8">Your cart is empty</p>
+                <p className="text-gray-500 text-center py-8">Your cart is empty</p>
               ) : (
                 <>
                   <div className="space-y-4 mb-6">
@@ -350,7 +352,7 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
                       <span>M{totalAmount.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Tax (10%)</span>
+                      <span>Service Fee (10%)</span>
                       <span>M{tax.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between font-bold text-lg">
@@ -398,6 +400,23 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
           </div>
         </div>
       )}
+
+      {/* Receipt Modal */}
+      <NightclubReceipt
+        orderItems={cart.map(item => ({
+          id: item.id,
+          name: item.productName,
+          quantity: item.quantity,
+          price: Number(item.retailPrice),
+        }))}
+        subtotal={totalAmount}
+        tax={tax}
+        total={grandTotal}
+        taxRate={10}
+        currency={"M"}
+        visible={showReceipt}
+        onClose={() => setShowReceipt(false)}
+      />
     </div>
   );
 };

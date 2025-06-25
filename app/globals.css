@@ -3,6 +3,43 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area, .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm; /* or your printer's paper width */
+    padding: 0;
+    margin: 0;
+    background: white;
+    font-size: 12px; /* Make it small for receipts */
+  }
+
+  .print-area img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* Hide buttons and modal background */
+  .print-hidden, .print-hidden * {
+    display: none !important;
+  }
+
+  .print-area .rounded-lg, 
+  .print-area .shadow-lg {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

@@ -37,10 +37,25 @@ export async function POST(req: Request) {
 
 export async function GET() {
   try {
-    const allTabs = await db.select().from(tabs);
-    return NextResponse.json(allTabs);
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.email, session.user.email));
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    const openTabs = await db
+      .select()
+      .from(tabs)
+      .where(eq(tabs.userId, user.id));
+
+    return NextResponse.json(openTabs);
   } catch (error) {
-    console.error('Error fetching tabs:', error);
-    return NextResponse.json({ error: 'Failed to fetch tabs' }, { status: 500 });
+    console.error('Error fetching open tabs:', error);
+    return NextResponse.json({ error: 'Failed to fetch open tabs' }, { status: 500 });
   }
 }
+

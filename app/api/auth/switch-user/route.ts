@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { eq } from 'drizzle-orm'
+import bcrypt from 'bcryptjs'
 
 export async function POST(req: Request) {
   try {
@@ -18,11 +19,12 @@ export async function POST(req: Request) {
       .from(users)
       .where(eq(users.email, session.user.email))
 
-    if (!currentUser || currentUser.role !== 'admin') {
-      return NextResponse.json({ error: 'Only admins can switch users' }, { status: 403 })
-    }
+      if (!currentUser || currentUser.role !== 'admin') {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
 
-    const { userId } = await req.json()
+    const { userId, password } = await req.json()
+
 
     // Get the target user
     const [targetUser] = await db
@@ -33,9 +35,12 @@ export async function POST(req: Request) {
     if (!targetUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
+    const passwordMatch = await bcrypt.compare(password, targetUser.password)
+    if (!passwordMatch) {
+      return NextResponse.json({ error: 'Incorrect password' }, { status: 401 })
+    }
 
-    // In a real application, you would implement proper session management here
-    // For now, we'll just return success and let the client handle the switch
+    
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error switching user:', error)

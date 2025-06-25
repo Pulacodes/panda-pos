@@ -1,10 +1,12 @@
+'use client';
 import React, { useState, useEffect } from 'react'
-import { useSession } from 'next-auth/react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { useSession, signIn } from 'next-auth/react'
+import { Card } from '@/components/ui/card'
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
@@ -19,11 +21,16 @@ interface User {
 
 const SwitchUsers = () => {
   const { data: session } = useSession()
+
+
   const [users, setUsers] = useState<User[]>([])
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isCashUpOpen, setIsCashUpOpen] = useState(false)
   const [tips, setTips] = useState('')
-  const [salesData, setSalesData] = useState<{ totalSales: number; commission: number }>({ totalSales: 0, commission: 0 })
+  const [salesData, setSalesData] = useState({ totalSales: 0, commission: 0 })
 
   useEffect(() => {
     fetchUsers()
@@ -39,21 +46,22 @@ const SwitchUsers = () => {
     }
   }
 
-  const handleUserSwitch = async (user: User) => {
-    try {
-      const response = await fetch('/api/auth/switch-user', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ userId: user.id }),
-      })
+  const handleUserSwitch = async () => {
+    if (!selectedUser) return
+    setError('')
 
-      if (response.ok) {
-        window.location.reload()
-      }
-    } catch (error) {
-      console.error('Error switching user:', error)
+    const res = await signIn("credentials", {
+      redirect: false,
+      email: selectedUser.email,
+      password,
+    })
+
+    if (!res?.error) {
+      setIsPasswordModalOpen(false)
+      setPassword('')
+     
+    } else {
+      setError("Invalid password. Try again.")
     }
   }
 
@@ -83,10 +91,7 @@ const SwitchUsers = () => {
           <ScrollArea className="h-[400px] pr-4">
             <div className="space-y-4">
               {users.map((user) => (
-                <div
-                  key={user.id}
-                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors"
-                >
+                <div key={user.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors">
                   <div className="flex items-center space-x-4">
                     <Avatar>
                       <AvatarImage src={`https://avatar.vercel.sh/${user.email}`} />
@@ -97,11 +102,10 @@ const SwitchUsers = () => {
                     <div>
                       <h3 className="font-medium">{user.name}</h3>
                       <p className="text-sm text-gray-500">{user.email}</p>
-                      <Badge variant="outline" className="mt-1">
-                        {user.role}
-                      </Badge>
+                      <Badge variant="outline" className="mt-1">{user.role}</Badge>
                     </div>
                   </div>
+
                   <div className="flex items-center space-x-2">
                     {session?.user?.role === 'admin' && user.role === 'waitress' && (
                       <Dialog open={isCashUpOpen && selectedUser?.id === user.id} onOpenChange={setIsCashUpOpen}>
@@ -122,25 +126,25 @@ const SwitchUsers = () => {
                             <DialogTitle>Cash Up - {user.name}</DialogTitle>
                           </DialogHeader>
                           <div className="space-y-4 py-4">
-                            <div className="space-y-2">
+                            <div>
                               <Label>Total Sales</Label>
                               <p className="text-2xl font-bold">${salesData.totalSales.toFixed(2)}</p>
                             </div>
-                            <div className="space-y-2">
+                            <div>
                               <Label>Commission (10%)</Label>
                               <p className="text-2xl font-bold">${salesData.commission.toFixed(2)}</p>
                             </div>
-                            <div className="space-y-2">
+                            <div>
                               <Label htmlFor="tips">Tips</Label>
                               <Input
                                 id="tips"
                                 type="number"
                                 value={tips}
-                                onChange={(e) => setTips(e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTips(e.target.value)}
                                 placeholder="Enter tips amount"
                               />
                             </div>
-                            <div className="space-y-2">
+                            <div>
                               <Label>Total Commission</Label>
                               <p className="text-2xl font-bold text-green-600">
                                 ${calculateTotalCommission().toFixed(2)}
@@ -150,12 +154,41 @@ const SwitchUsers = () => {
                         </DialogContent>
                       </Dialog>
                     )}
-                    <Button
-                      onClick={() => handleUserSwitch(user)}
-                      className="bg-blue-600 hover:bg-blue-700"
-                    >
-                      Switch
-                    </Button>
+
+                    <Dialog open={isPasswordModalOpen && selectedUser?.id === user.id} onOpenChange={setIsPasswordModalOpen}>
+                      <DialogTrigger asChild>
+                        <Button
+                          onClick={() => {
+                            setSelectedUser(user)
+                            setPassword('')
+                            setError('')
+                            setIsPasswordModalOpen(true)
+                          }}
+                          className="bg-blue-600 hover:bg-blue-700"
+                        >
+                          Switch
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Enter Password for {user.name}</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <Label htmlFor="password">Password</Label>
+                          <Input
+                           id="password"
+                           type="password"
+                           placeholder="••••••••"
+                           value={password}
+                           onChange={e => setPassword(e.target.value)}
+                          />
+                          {error && <p className="text-sm text-red-500">{error}</p>}
+                          <Button onClick={handleUserSwitch} className="w-full bg-blue-600 hover:bg-blue-700">
+                            Confirm Switch
+                          </Button>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
                   </div>
                 </div>
               ))}
