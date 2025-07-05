@@ -1,12 +1,15 @@
 import { db } from '@/lib/db';
 import { tabs, users } from '@/drizzle/schema';
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 
-export async function POST(req: Request, { params }: { params: { tabId: string } }) {
+export async function POST(req: NextRequest) {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/');
+  const tabId = parts[parts.length - 2]; 
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.email) {
@@ -27,7 +30,7 @@ export async function POST(req: Request, { params }: { params: { tabId: string }
       return NextResponse.json({ error: 'Invalid admin password' }, { status: 403 });
     }
     // Update tab status to 'open'
-    const updated = await db.update(tabs).set({ status: 'open' }).where(eq(tabs.id, params.tabId)).returning();
+    const updated = await db.update(tabs).set({ status: 'open' }).where(eq(tabs.id, tabId)).returning();
     if (!updated[0]) {
       return NextResponse.json({ error: 'Tab not found' }, { status: 404 });
     }
