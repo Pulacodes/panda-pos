@@ -42,6 +42,7 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [showReceipt, setShowReceipt] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
 
   // Fetch existing tab items when component mounts
   useEffect(() => {
@@ -210,6 +211,7 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
             retailPrice: item.retailPrice,
             quantity: item.quantity,
             tabItemId: item.tabItemId,
+            paymentMethod: paymentMethod,
           })),
           totalAmount,
         }),
@@ -361,19 +363,39 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <button
-                      onClick={handlePrint}
-                      className="w-full bg-dark-secondary text-dark-foreground py-2 rounded-lg flex items-center justify-center gap-2"
-                    >
-                      <FiPrinter /> Print Bill
-                    </button>
-                    <button
-                      onClick={handleCheckout}
-                      className="w-full bg-primary text-primary-foreground py-2 rounded-lg"
-                    >
-                      Checkout
-                    </button>
+                  <div className="space-y-4">
+                    <div>
+                      <label htmlFor="paymentMethod" className="block text-sm font-medium mb-2">
+                        Payment Method
+                      </label>
+                      <select
+                        id="paymentMethod"
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                        className="w-full px-3 py-2 border border-dark-border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none bg-white text-dark-foreground"
+                      >
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                        <option value="Mpesa">Mpesa</option>
+                        <option value="Ecocash">Ecocash</option>
+                        <option value="Ewallet">Ewallet</option>
+                      </select>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <button
+                        onClick={handlePrint}
+                        className="w-full bg-dark-secondary text-dark-foreground py-2 rounded-lg flex items-center justify-center gap-2"
+                      >
+                        <FiPrinter /> Print Bill
+                      </button>
+                      <button
+                        onClick={handleCheckout}
+                        className="w-full bg-primary text-primary-foreground py-2 rounded-lg"
+                      >
+                        Checkout
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -414,6 +436,7 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
         total={grandTotal}
         taxRate={10}
         currency={"M"}
+        paymentMethod={paymentMethod}
         visible={showReceipt}
         onClose={() => setShowReceipt(false)}
       />

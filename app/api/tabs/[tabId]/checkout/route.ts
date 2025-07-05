@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
-import { products, stockUpdates, sales, saleItems, tabs, users } from '@/drizzle/schema';
-import { eq, sql } from 'drizzle-orm';
+import { products, stockUpdates, sales, saleItems, tabs, users, shifts } from '@/drizzle/schema';
+import { eq, sql, and } from 'drizzle-orm';
 import { NextResponse, NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -18,6 +18,20 @@ export async function POST(req: NextRequest) {
     const [user] = await db.select().from(users).where(eq(users.email, session.user.email));
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Check if user has an active shift
+    const activeShift = await db
+      .select()
+      .from(shifts)
+      .where(and(
+        eq(shifts.user_id, user.id),
+        eq(shifts.status, 'active')
+      ))
+      .then(rows => rows[0]);
+
+    if (!activeShift) {
+      return NextResponse.json({ error: 'No active shift found. Please start a shift before processing orders.' }, { status: 403 });
     }
    
     // Start transaction
@@ -54,6 +68,7 @@ export async function POST(req: NextRequest) {
           productId: item.productId,
           quantity: item.quantity,
           priceEach: item.retailPrice,
+          paymentMethod: item.paymentMethod,
         });
       }
       // 4. Set tab status to closed

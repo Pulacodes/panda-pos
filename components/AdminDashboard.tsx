@@ -5,10 +5,11 @@ import Sidebar from './Sidebar';
 import { Roles } from '@/types';
 import Image from 'next/image';
 import InventoryManagement from './Inventory';
-import Orders from './Orders';
+import ShiftProtectedOrders from './ShiftProtectedOrders';
 import NightclubDashboard from './Analytics';
 import { useSession } from 'next-auth/react';
 import SwitchUsers from './SwitchUsers';
+import StartShiftButton from './StartShiftButton';
 
 const AdminDashboard = () => {
   const [activeSection, setActiveSection] = useState("dashboard");
@@ -35,7 +36,7 @@ const AdminDashboard = () => {
       case "inventory":
         return <InventoryManagement />;
       case "orders":
-        return <Orders />;
+        return <ShiftProtectedOrders />;
       default:
         return <div>Select a section</div>;
     }
@@ -48,6 +49,7 @@ const AdminDashboard = () => {
         <div className="flex justify-between items-center mb-8">
           <h2 className="text-3xl font-bold">Admin Dashboard</h2>
           <div className="flex items-center space-x-4">
+            <StartShiftButton />
             <div className="bg-dark-card px-4 py-2 rounded-lg">
               <span className="text-accent-foreground">{session?.user?.name}</span>
             </div>

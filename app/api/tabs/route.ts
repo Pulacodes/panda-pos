@@ -1,9 +1,9 @@
 import { db } from '@/lib/db';
-import { tabs, users } from '@/drizzle/schema';
+import { tabs, users, shifts } from '@/drizzle/schema';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth'; // adjust path if needed
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 
 export async function POST(req: Request) {
   try {
@@ -18,6 +18,20 @@ export async function POST(req: Request) {
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Check if user has an active shift
+    const activeShift = await db
+      .select()
+      .from(shifts)
+      .where(and(
+        eq(shifts.user_id, user.id),
+        eq(shifts.status, 'active')
+      ))
+      .then(rows => rows[0]);
+
+    if (!activeShift) {
+      return NextResponse.json({ error: 'No active shift found. Please start a shift before creating tabs.' }, { status: 403 });
     }
 
     const [newTab] = await db.insert(tabs).values({

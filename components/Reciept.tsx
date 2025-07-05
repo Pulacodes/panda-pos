@@ -17,6 +17,7 @@ interface NightclubReceiptProps {
   total: number;
   taxRate: number;
   currency: string;
+  paymentMethod?: string;
   visible: boolean;
   onClose?: () => void;
 }
@@ -28,6 +29,7 @@ const NightclubReceipt: React.FC<NightclubReceiptProps> = ({
   total,
   taxRate,
   currency,
+  paymentMethod = "Cash",
   visible,
   onClose,
 }) => {
@@ -114,7 +116,7 @@ const NightclubReceipt: React.FC<NightclubReceiptProps> = ({
         <div className="text-sm text-gray-500 space-y-2 border-t border-border pt-4">
           <div className="flex justify-between">
             <span>Payment Method:</span>
-            <span>VISA ****1234</span>
+            <span>{paymentMethod}</span>
           </div>
           <div className="flex justify-between">
             <span>Transaction ID:</span>

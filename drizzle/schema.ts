@@ -56,7 +56,8 @@ export const saleItems = pgTable('sale_items', {
   saleId: uuid('sale_id').references(() => sales.id).notNull(),
   productId: uuid('product_id').references(() => products.id).notNull(),
   quantity: integer('quantity').notNull(),
-  priceEach: numeric('price_each', { precision: 10, scale: 2 }).notNull()
+  priceEach: numeric('price_each', { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: text('payment_method').notNull().default('Cash')
 });
 
 // 7. Tabs Table
@@ -81,4 +82,12 @@ export const tabItems = pgTable('tab_items', {
     .references(() => products.id, { onDelete: 'restrict' }),
   quantity: integer('quantity').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+});
+//7. Shift Table
+export const shifts = pgTable('shifts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  user_id: uuid('user_id').notNull().references(() => users.id),
+  start_time: timestamp('start_time', { mode: 'date' }).notNull(),
+  end_time: timestamp('end_time', { mode: 'date' }),
+  status: text('status').default('active'),
 });

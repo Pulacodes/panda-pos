@@ -1,8 +1,10 @@
 //app/api/tabs/[tabId]/items/route.ts
 import { db } from '@/lib/db';
-import { tabItems, products } from '@/drizzle/schema';
-import { eq, sql } from 'drizzle-orm';
+import { tabItems, products, users, shifts } from '@/drizzle/schema';
+import { eq, sql, and } from 'drizzle-orm';
 import { NextResponse, NextRequest } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -10,6 +12,30 @@ export async function GET(req: NextRequest) {
   const tabId = parts[parts.length - 2]; // Get the second-to-last segment
 
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.email, session.user.email));
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Check if user has an active shift
+    const activeShift = await db
+      .select()
+      .from(shifts)
+      .where(and(
+        eq(shifts.user_id, user.id),
+        eq(shifts.status, 'active')
+      ))
+      .then(rows => rows[0]);
+
+    if (!activeShift) {
+      return NextResponse.json({ error: 'No active shift found. Please start a shift before accessing orders.' }, { status: 403 });
+    }
+
     const items = await db.select({
         tabItemId: tabItems.id,
         productId: products.id,

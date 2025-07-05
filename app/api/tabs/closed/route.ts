@@ -15,7 +15,7 @@ export async function GET() {
     const closedTabs = await db
       .select()
       .from(tabs)
-      .where(or(eq(tabs.status, 'paid'), eq(tabs.status, 'cancelled')));
+      .where(or(eq(tabs.status, 'paid'), eq(tabs.status, 'closed')));
     return NextResponse.json(closedTabs);
   } catch (error) {
     console.error('Error fetching closed tabs:', error);

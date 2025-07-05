@@ -182,7 +182,7 @@ const InventoryManagement = () => {
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-accent">
+                    <span className="text-sm text-gray-400">
                       Last updated: {format(new Date(product.updatedAt), "MMM dd, yyyy")}
                     </span>
                     <button

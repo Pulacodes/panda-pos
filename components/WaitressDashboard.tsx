@@ -4,8 +4,9 @@ import { useState } from 'react';
 import Sidebar from './Sidebar';
 import { Roles } from '@/types';
 import Image from 'next/image';
-import Orders from './Orders';
-
+import ShiftProtectedOrders from './ShiftProtectedOrders';
+import ClosedTabsPage from '@/app/dashboard/closed-tabs/page';
+import StartShiftButton from './StartShiftButton';
 import SwitchUsers from './SwitchUsers';
 
 const WaitressDashboard = () => {
@@ -28,7 +29,9 @@ const WaitressDashboard = () => {
         return <SwitchUsers />;
 
       case "orders":
-        return <Orders />;
+        return <ShiftProtectedOrders />;
+      case "closed-tabs":
+       return <ClosedTabsPage/>;
       default:
         return <div>Select a section</div>;
     }
@@ -41,6 +44,7 @@ const WaitressDashboard = () => {
         <div className="flex justify-between items-center mb-8">
           <h2 className="text-3xl font-bold">Waitress Dashboard</h2>
           <div className="flex items-center space-x-4">
+            <StartShiftButton />
             <div className="bg-dark-card px-4 py-2 rounded-lg">
               <span className="text-accent-foreground">{session?.user?.name}</span>
             </div>
