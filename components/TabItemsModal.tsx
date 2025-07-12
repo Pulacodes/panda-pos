@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { FiShoppingCart, FiPrinter, FiTrash2, FiSearch, FiX } from "react-icons/fi";
+import { FiShoppingCart, FiPrinter, FiTrash2, FiSearch, FiX, FiDollarSign } from "react-icons/fi";
 import Image from "next/image";
 import NightclubReceipt from "./Reciept";
+import { useSession } from 'next-auth/react';
 
 interface Product {
   id: number;
@@ -25,15 +26,20 @@ interface CartItem extends Product {
 interface TabItemsModalProps {
   tabId: string;
   onClose: () => void;
+  onRefresh?: () => void;
 }
 interface Category {
   id: string;
   name: string;
 }
 
+interface PaymentMethod {
+  method: string;
+  amount: number;
+}
 
-
-const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
+const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
+  const { data: session } = useSession();
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -43,7 +49,34 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [showReceipt, setShowReceipt] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [barcodeInput, setBarcodeInput] = useState('');
+  
+  // New state for enhanced payment system
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showCashModal, setShowCashModal] = useState(false);
+  const [givenCash, setGivenCash] = useState('');
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("Cash");
+  const [paymentAmount, setPaymentAmount] = useState('');
 
+
+  const handleBarcodeKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const barcode = barcodeInput.trim();
+      if (!barcode) return;
+  
+      try {
+        const response = await fetch(`/api/products?barcode=${barcode}`);
+        if (!response.ok) throw new Error('Product not found');
+        const product = await response.json();
+        await addToCart(product); // reuse your existing logic
+        setBarcodeInput(''); // clear after scan
+      } catch (error) {
+        console.error('Error scanning barcode:', error);
+      }
+    }
+  };
+  
   // Fetch existing tab items when component mounts
   useEffect(() => {
     const fetchTabItems = async () => {
@@ -192,37 +225,102 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
     setSelectedCategory(category);
   };
 
+  // Calculate service fee only for non-admin/bartender
+  const isAdminOrBartender = session?.user?.role === 'admin' || session?.user?.role === 'bartender';
   const totalAmount = cart.reduce((sum, item) => sum + (Number(item.retailPrice) * item.quantity), 0);
-  const tax = totalAmount * 0.1;
+  const tax = isAdminOrBartender ? 0 : totalAmount * 0.1;
   const grandTotal = totalAmount + tax;
+
+  // Calculate remaining amount for multiple payment methods
+  const totalPaid = paymentMethods.reduce((sum, pm) => sum + pm.amount, 0);
+  const remainingAmount = grandTotal - totalPaid;
 
   const handlePrint = () => {
     setShowReceipt(true);
   };
 
-  const handleCheckout = async () => {
+  const handleCheckout = () => {
+    setPaymentMethods([]);
+    setShowPaymentModal(true);
+  };
+
+  const handleAddPayment = () => {
+    const amount = parseFloat(paymentAmount);
+    if (isNaN(amount) || amount <= 0) {
+      alert('Please enter a valid amount');
+      return;
+    }
+
+    if (selectedPaymentMethod === "Cash") {
+      if (amount < remainingAmount) {
+        alert('Cash amount must be greater than or equal to the remaining amount');
+        return;
+      }
+      setGivenCash(amount.toString());
+      setShowCashModal(true);
+      return;
+    }
+
+    // For non-cash payments, add directly
+    const newPayment: PaymentMethod = {
+      method: selectedPaymentMethod,
+      amount: amount
+    };
+
+    setPaymentMethods(prev => [...prev, newPayment]);
+    setPaymentAmount('');
+    setSelectedPaymentMethod("Cash");
+  };
+
+  const handleCashPayment = () => {
+    const cashAmount = parseFloat(givenCash);
+    const newPayment: PaymentMethod = {
+      method: "Cash",
+      amount: cashAmount
+    };
+
+    setPaymentMethods(prev => [...prev, newPayment]);
+    setGivenCash('');
+    setShowCashModal(false);
+  };
+
+  const handleRemovePayment = (index: number) => {
+    setPaymentMethods(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleCompleteCheckout = async () => {
     try {
       const response = await fetch(`/api/tabs/${tabId}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           cart: cart.map(item => ({
-            productId: item.productId,     // this is the product.id (assuming that's what your DB expects)
+            productId: item.productId,
             retailPrice: item.retailPrice,
             quantity: item.quantity,
             tabItemId: item.tabItemId,
-            paymentMethod: paymentMethod,
+            paymentMethods: paymentMethods,
           })),
-          totalAmount,
+          totalAmount: grandTotal,
+          paymentMethods: paymentMethods,
         }),
       });
       if (!response.ok) throw new Error('Checkout failed');
       setShowModal(true);
       setCart([]);
+      setPaymentMethods([]);
+      setShowPaymentModal(false);
+      if (onRefresh) onRefresh();
     } catch (error) {
       alert('Checkout failed. Please try again.');
       console.error('Checkout error:', error);
     }
+  };
+
+  const calculateChange = () => {
+    const cashAmount = parseFloat(givenCash);
+    if (isNaN(cashAmount)) return 0;
+    return cashAmount - grandTotal;
   };
 
   if (isLoading) {
@@ -260,6 +358,16 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
+              <input
+              type="text"
+              value={barcodeInput}
+              onChange={(e) => setBarcodeInput(e.target.value)}
+              onKeyDown={handleBarcodeKeyDown}
+              autoFocus
+              className="opacity-0 absolute top-0 left-0 w-1 h-1 z-[-1]"
+              placeholder="Scan barcode"
+              />
+
               <div className="flex gap-4 items-center">
               <select
                 value={selectedCategory}
@@ -364,23 +472,34 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
                   </div>
 
                   <div className="space-y-4">
-                    <div>
-                      <label htmlFor="paymentMethod" className="block text-sm font-medium mb-2">
-                        Payment Method
-                      </label>
-                      <select
-                        id="paymentMethod"
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-full px-3 py-2 border border-dark-border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none bg-white text-dark-foreground"
-                      >
-                        <option value="Cash">Cash</option>
-                        <option value="Card">Card</option>
-                        <option value="Mpesa">Mpesa</option>
-                        <option value="Ecocash">Ecocash</option>
-                        <option value="Ewallet">Ewallet</option>
-                      </select>
-                    </div>
+                    {paymentMethods.length > 0 && (
+                      <div className="mb-4 p-3 bg-blue-50 rounded-lg">
+                        <h4 className="font-semibold mb-2 text-sm">Applied Payments:</h4>
+                        {paymentMethods.map((pm, index) => (
+                          <div key={index} className="flex justify-between items-center py-1 text-sm">
+                            <span>{pm.method}: M{pm.amount.toFixed(2)}</span>
+                            <button
+                              onClick={() => handleRemovePayment(index)}
+                              className="text-red-500 hover:text-red-700"
+                            >
+                              <FiTrash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                        <div className="mt-2 pt-2 border-t border-gray-200">
+                          <div className="flex justify-between text-sm">
+                            <span>Paid:</span>
+                            <span>M{totalPaid.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-sm font-semibold">
+                            <span>Remaining:</span>
+                            <span className={remainingAmount <= 0 ? 'text-green-600' : 'text-red-600'}>
+                              M{remainingAmount.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     
                     <div className="space-y-2">
                       <button
@@ -392,8 +511,9 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
                       <button
                         onClick={handleCheckout}
                         className="w-full bg-primary text-primary-foreground py-2 rounded-lg"
+                        disabled={cart.length === 0}
                       >
-                        Checkout
+                        {remainingAmount <= 0 && paymentMethods.length > 0 ? 'Complete Checkout' : 'Checkout'}
                       </button>
                     </div>
                   </div>
@@ -423,6 +543,136 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
         </div>
       )}
 
+      {/* Payment Method Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full">
+            <h3 className="text-xl font-bold mb-4">Payment Methods</h3>
+            
+            <div className="mb-4">
+              <p className="text-sm text-gray-600 mb-2">Total Amount: M{grandTotal.toFixed(2)}</p>
+              <p className="text-sm text-gray-600 mb-2">Remaining: M{remainingAmount.toFixed(2)}</p>
+            </div>
+
+            {paymentMethods.length > 0 && (
+              <div className="mb-4">
+                <h4 className="font-semibold mb-2">Applied Payments:</h4>
+                {paymentMethods.map((pm, index) => (
+                  <div key={index} className="flex justify-between items-center py-2 border-b">
+                    <span>{pm.method}: M{pm.amount.toFixed(2)}</span>
+                    <button
+                      onClick={() => handleRemovePayment(index)}
+                      className="text-red-500 hover:text-red-700"
+                    >
+                      <FiTrash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">Payment Method</label>
+                <select
+                  value={selectedPaymentMethod}
+                  onChange={(e) => setSelectedPaymentMethod(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="Card">Card</option>
+                  <option value="Mpesa">Mpesa</option>
+                  <option value="Ecocash">Ecocash</option>
+                  <option value="Ewallet">Ewallet</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Amount</label>
+                <input
+                  type="number"
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  placeholder="Enter amount"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={handleAddPayment}
+                  className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-opacity-90"
+                >
+                  Add Payment
+                </button>
+                <button
+                  onClick={() => setShowPaymentModal(false)}
+                  className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              {remainingAmount <= 0 && (
+                <button
+                  onClick={handleCompleteCheckout}
+                  className="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
+                >
+                  Complete Checkout
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cash Payment Modal */}
+      {showCashModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full">
+            <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <FiDollarSign /> Cash Payment
+            </h3>
+            
+            <div className="mb-4">
+              <p className="text-sm text-gray-600 mb-2">Total Amount: M{grandTotal.toFixed(2)}</p>
+              <p className="text-sm text-gray-600 mb-2">Given Cash: M{givenCash || '0.00'}</p>
+              <p className="text-lg font-bold text-green-600">
+                Change: M{calculateChange().toFixed(2)}
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">Cash Received</label>
+                <input
+                  type="number"
+                  value={givenCash}
+                  onChange={(e) => setGivenCash(e.target.value)}
+                  placeholder="Enter cash amount"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={handleCashPayment}
+                  className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-opacity-90"
+                >
+                  Confirm Payment
+                </button>
+                <button
+                  onClick={() => setShowCashModal(false)}
+                  className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Receipt Modal */}
       <NightclubReceipt
         orderItems={cart.map(item => ({
@@ -436,7 +686,7 @@ const NightclubOrders = ({ tabId, onClose }: TabItemsModalProps) => {
         total={grandTotal}
         taxRate={10}
         currency={"M"}
-        paymentMethod={paymentMethod}
+        paymentMethod={paymentMethods.length > 0 ? paymentMethods.map(pm => `${pm.method}: M${pm.amount.toFixed(2)}`).join(', ') : paymentMethod}
         visible={showReceipt}
         onClose={() => setShowReceipt(false)}
       />

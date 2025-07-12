@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import NightclubOrders from './TabItemsModal';
+import { useRouter } from 'next/navigation';
 
 interface Tab {
   id: string;
@@ -19,6 +20,7 @@ export default function TabList() {
   const [search, setSearch] = useState('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  const router = useRouter();
 
   useEffect(() => {
     const fetchTabs = async () => {
@@ -57,8 +59,9 @@ export default function TabList() {
     }
   };
 
-  const handleCloseTab = () => {
+  const handleCloseTab = (shouldRefresh = false) => {
     setSelectedTabId(null);
+    if (shouldRefresh) router.refresh();
   };
   
   // Filtered tabs based on search and date
@@ -71,7 +74,7 @@ export default function TabList() {
   });
 
   if (selectedTabId) {
-    return <NightclubOrders tabId={selectedTabId} onClose={handleCloseTab} />;
+    return <NightclubOrders tabId={selectedTabId} onClose={() => handleCloseTab(true)} />;
   }
 
   return (
@@ -126,7 +129,7 @@ export default function TabList() {
 
       {/* New Table Modal */}
       {showNewTableModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[url('/collage.jpg')] bg-cover bg-center flex items-center justify-center z-50">
           <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full">
             <h3 className="text-xl font-bold mb-4">Open New Table</h3>
             <div className="space-y-4">

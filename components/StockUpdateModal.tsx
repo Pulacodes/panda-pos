@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { FiX } from "react-icons/fi";
 
 interface InventoryItem {
@@ -23,6 +23,33 @@ const StockUpdateModal: React.FC<StockUpdateModalProps> = ({ product, onClose, o
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const barcodeBuffer = useRef("");
+  const barcodeTimeout = useRef<NodeJS.Timeout | null>(null);
+  const [barcode, setBarcode] = useState("");
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Enter") {
+        if (/^\d+$/.test(barcodeBuffer.current)) {
+          setQuantity(barcodeBuffer.current);
+        }
+        barcodeBuffer.current = "";
+        return;
+      }
+      if (e.key.length === 1) {
+        barcodeBuffer.current += e.key;
+        if (barcodeTimeout.current) clearTimeout(barcodeTimeout.current);
+        barcodeTimeout.current = setTimeout(() => {
+          barcodeBuffer.current = "";
+        }, 100);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (barcodeTimeout.current) clearTimeout(barcodeTimeout.current);
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -60,6 +87,16 @@ const StockUpdateModal: React.FC<StockUpdateModalProps> = ({ product, onClose, o
           </button>
         </div>
         <form onSubmit={handleSubmit}>
+          <div className="mb-4">
+            <label className="block text-sm font-body mb-2">Barcode</label>
+            <input
+              type="text"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-primary"
+              placeholder="Enter or scan barcode"
+            />
+          </div>
           <div className="mb-4">
             <label className="block text-sm font-body mb-2">Product Name</label>
             <input

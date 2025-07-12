@@ -28,6 +28,7 @@ export const products = pgTable('products', {
   retailPrice: numeric('retail_price').notNull(),
   supplierPrice: numeric('supplier_price').notNull(),
   imageUrl: text('image_url'),
+  barcode: text('bar_code'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull()
 });

@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
 import { FiUser, FiDollarSign, FiCreditCard, FiSmartphone, FiClock, FiPower } from 'react-icons/fi'
+import { useRouter } from 'next/navigation';
 
 interface User {
   id: string
@@ -29,6 +30,7 @@ interface SalesData {
 
 const SwitchUsers = () => {
   const { data: session } = useSession()
+  const router = useRouter();
 
   const [users, setUsers] = useState<User[]>([])
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
@@ -82,7 +84,7 @@ const SwitchUsers = () => {
 
       setIsPasswordModalOpen(false)
       setPassword('')
-     
+      router.refresh();
     } else {
       setError("Invalid password. Try again.")
     }
@@ -184,7 +186,7 @@ const SwitchUsers = () => {
             
             <div>
               <Label>Total Sales</Label>
-              <p className="text-2xl font-bold">${salesData.totalSales.toFixed(2)}</p>
+              <p className="text-2xl font-bold">M{salesData.totalSales.toFixed(2)}</p>
             </div>
             
             <div>
@@ -196,7 +198,7 @@ const SwitchUsers = () => {
                       {getPaymentMethodIcon(method)}
                       <span className="font-medium capitalize">{method}</span>
                     </div>
-                    <span className="font-bold">${amount.toFixed(2)}</span>
+                    <span className="font-bold">M{amount.toFixed(2)}</span>
                   </div>
                 ))}
               </div>
@@ -206,7 +208,7 @@ const SwitchUsers = () => {
               <>
                 <div>
                   <Label>Commission (10%)</Label>
-                  <p className="text-2xl font-bold">${salesData.commission.toFixed(2)}</p>
+                  <p className="text-2xl font-bold">M{salesData.commission.toFixed(2)}</p>
                 </div>
                 <div>
                   <Label htmlFor="tips">Tips</Label>
@@ -221,7 +223,7 @@ const SwitchUsers = () => {
                 <div>
                   <Label>Total Commission</Label>
                   <p className="text-2xl font-bold text-green-600">
-                    ${calculateTotalCommission().toFixed(2)}
+                    M{calculateTotalCommission().toFixed(2)}
                   </p>
                 </div>
               </>

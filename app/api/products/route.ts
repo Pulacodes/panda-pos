@@ -2,13 +2,23 @@
 import { db } from "@/lib/db";
 import { products } from "@/drizzle/schema";
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const { searchParams } = new URL(req.url);
+    const barcode = searchParams.get('barcode');
+    if (barcode) {
+      const product = await db.select().from(products).where(eq(products.barcode, barcode));
+      if (product.length === 0) {
+        return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+      }
+      return NextResponse.json(product[0]);
+    }
     const allProducts = await db.select().from(products);
     return NextResponse.json(allProducts);
   } catch (error) {
-    console.error('Failed to fetch products:',error);
+    console.error('Failed to fetch products:', error);
     return NextResponse.json({ error: "Failed to fetch products" }, { status: 500 });
   }
 }

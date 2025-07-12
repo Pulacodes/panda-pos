@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { FiGrid, FiList, FiSearch, FiPlus } from "react-icons/fi";
 import { format } from "date-fns";
 import AddProductModal from "./AddProductModal";
 import StockUpdateModal from "./StockUpdateModal";
 import Image from "next/image";
+import { useRouter } from 'next/navigation';
 
 interface InventoryItem {
   id: string;
@@ -34,10 +35,45 @@ const InventoryManagement = () => {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const barcodeBuffer = useRef("");
+  const barcodeTimeout = useRef<NodeJS.Timeout | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     fetchInventory();
     fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Enter") {
+        const scanned = barcodeBuffer.current;
+        barcodeBuffer.current = "";
+        if (scanned) {
+          fetch(`/api/products?barcode=${encodeURIComponent(scanned)}`)
+            .then(res => res.ok ? res.json() : null)
+            .then(product => {
+              if (product && product.id) {
+                setSelectedProduct(product);
+                setIsModalOpen(true);
+              }
+            });
+        }
+        return;
+      }
+      if (e.key.length === 1) {
+        barcodeBuffer.current += e.key;
+        if (barcodeTimeout.current) clearTimeout(barcodeTimeout.current);
+        barcodeTimeout.current = setTimeout(() => {
+          barcodeBuffer.current = "";
+        }, 100);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (barcodeTimeout.current) clearTimeout(barcodeTimeout.current);
+    };
   }, []);
 
   const fetchInventory = async () => {
@@ -107,8 +143,8 @@ const InventoryManagement = () => {
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         onSuccess={() => {
-          console.log("Product added successfully!");
-          // refetch or update UI if needed
+          router.refresh();
+          setShowModal(false);
         }}
       />
             <div className="relative flex-1">
@@ -264,7 +300,7 @@ const InventoryManagement = () => {
               setSelectedProduct(null);
             }}
             onSuccess={async () => {
-              await fetchInventory();
+              router.refresh();
               setIsModalOpen(false);
               setSelectedProduct(null);
             }}
