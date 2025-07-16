@@ -5,7 +5,10 @@ import { NextResponse, NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 
-export async function GET(req: NextRequest, { params }: { params: { tabId: string } }) {
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/');
+  const tabId = parts[parts.length - 1];
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.email) {
@@ -17,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: { tabId: strin
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const [tab] = await db.select().from(tabs).where(eq(tabs.id, params.tabId));
+    const [tab] = await db.select().from(tabs).where(eq(tabs.id, tabId));
     if (!tab) {
       return NextResponse.json({ error: 'Tab not found' }, { status: 404 });
     }
