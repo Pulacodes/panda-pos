@@ -48,7 +48,7 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [showReceipt, setShowReceipt] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [paymentMethod] = useState("Cash");
   const [barcodeInput, setBarcodeInput] = useState('');
   
   // New state for enhanced payment system
@@ -112,6 +112,7 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
           setForbidden(true);
         }
       } catch (e) {
+        console.error('Error fetching tab details:', e);
         setForbidden(true);
       }
     };
