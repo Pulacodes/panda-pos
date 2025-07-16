@@ -59,6 +59,9 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("Cash");
   const [paymentAmount, setPaymentAmount] = useState('');
 
+  const [tabType, setTabType] = useState<string>('normal');
+  const [tabName, setTabName] = useState<string>('');
+  const [forbidden, setForbidden] = useState(false);
 
   const handleBarcodeKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -92,6 +95,28 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
 
     fetchTabItems();
   }, [tabId]);
+
+  // Fetch tab details on mount
+  useEffect(() => {
+    const fetchTabDetails = async () => {
+      try {
+        const res = await fetch(`/api/tabs/${tabId}`);
+        if (!res.ok) {
+          if (res.status === 403) setForbidden(true);
+          throw new Error('Failed to fetch tab details');
+        }
+        const tab = await res.json();
+        setTabType(tab.type || 'normal');
+        setTabName(tab.name || '');
+        if (tab.type === 'riders' && session?.user?.role !== 'admin') {
+          setForbidden(true);
+        }
+      } catch (e) {
+        setForbidden(true);
+      }
+    };
+    fetchTabDetails();
+  }, [tabId, session]);
 
   // Fetch products
   useEffect(() => {
@@ -133,6 +158,16 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
   }, [products, searchTerm, selectedCategory]);
 
   const addToCart = async (product: Product) => {
+    if (isRidersTab) {
+      if (ridersItemCount >= maxRidersItems) {
+        alert('Riders tab can have a maximum of 6 items.');
+        return;
+      }
+      if (!isHostsRidersTab && (ridersTotalValue + Number(product.retailPrice) > maxRidersValue)) {
+        alert('Riders tab cannot exceed a total value of 280.');
+        return;
+      }
+    }
     try {
       const response = await fetch('/api/tab-items', {
         method: 'POST',
@@ -225,11 +260,19 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
     setSelectedCategory(category);
   };
 
+  // Riders tab rules
+  const isRidersTab = tabType === 'riders';
+  const isHostsRidersTab = isRidersTab && tabName === 'Hosts';
+  const maxRidersItems = 6;
+  const maxRidersValue = 280;
+  const ridersItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const ridersTotalValue = cart.reduce((sum, item) => sum + (Number(item.retailPrice) * item.quantity), 0);
+
   // Calculate service fee only for non-admin/bartender
   const isAdminOrBartender = session?.user?.role === 'admin' || session?.user?.role === 'bartender';
-  const totalAmount = cart.reduce((sum, item) => sum + (Number(item.retailPrice) * item.quantity), 0);
-  const tax = isAdminOrBartender ? 0 : totalAmount * 0.1;
-  const grandTotal = totalAmount + tax;
+  const totalAmount = isRidersTab ? 0 : cart.reduce((sum, item) => sum + (Number(item.retailPrice) * item.quantity), 0);
+  const tax = isRidersTab ? 0 : (isAdminOrBartender ? 0 : totalAmount * 0.1);
+  const grandTotal = isRidersTab ? 0 : totalAmount + tax;
 
   // Calculate remaining amount for multiple payment methods
   const totalPaid = paymentMethods.reduce((sum, pm) => sum + pm.amount, 0);
@@ -322,6 +365,14 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
     if (isNaN(cashAmount)) return 0;
     return cashAmount - grandTotal;
   };
+
+  if (forbidden) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-dark-background text-red-600 font-bold text-xl">
+        Forbidden: You do not have access to this tab.
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

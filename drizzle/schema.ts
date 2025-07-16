@@ -67,6 +67,7 @@ export const tabs = pgTable('tabs', {
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   name: text('name'), // Optional label: e.g. “VIP Tab”
   status: text('status').notNull().default('open'), // open | paid | cancelled
+  type: text('type').notNull().default('normal'), // 'normal' | 'riders'
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });

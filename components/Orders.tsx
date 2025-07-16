@@ -3,15 +3,22 @@
 import { useEffect, useState } from 'react';
 import NightclubOrders from './TabItemsModal';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 
 interface Tab {
   id: string;
   name: string;
   status: string;
   createdAt: string;
+  type?: string;
 }
 
+const RIDERS_NAMES = [
+  'Toxique', 'Locco', 'Keshy', 'Prime', 'LeChiffre', 'Moh', 'Hosts'
+];
+
 export default function TabList() {
+  const { data: session } = useSession();
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [showNewTableModal, setShowNewTableModal] = useState(false);
@@ -20,6 +27,7 @@ export default function TabList() {
   const [search, setSearch] = useState('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  const [newTabType, setNewTabType] = useState<'normal' | 'riders'>('normal');
   const router = useRouter();
 
   useEffect(() => {
@@ -31,9 +39,44 @@ export default function TabList() {
     fetchTabs();
   }, []);
 
+  // Ensure Riders sub-tabs exist for admin
+  useEffect(() => {
+    if (session?.user?.role === 'admin') {
+      const ensureRidersTabs = async () => {
+        const ridersTabs = tabs.filter(tab => tab.type === 'riders');
+        const needed = ['DJ\'s', 'Hosts'].filter(name => !ridersTabs.some(tab => tab.name === name));
+        for (const name of needed) {
+          const res = await fetch('/api/tabs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, type: 'riders' }),
+          });
+          if (res.ok) {
+            const newTab = await res.json();
+            setTabs(prev => [...prev, newTab]);
+          }
+        }
+      };
+      ensureRidersTabs();
+    }
+  }, [session, tabs]);
+
+  // Riders tabs in use today
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  const ridersTabsToday = tabs.filter(tab =>
+    tab.type === 'riders' &&
+    tab.status === 'open' &&
+    new Date(tab.createdAt) >= today &&
+    new Date(tab.createdAt) < tomorrow
+  );
+  const usedRidersNames = ridersTabsToday.map(tab => tab.name);
+
   const handleCreateTable = async () => {
-    if (!newTableName.trim()) return;
-    
+    if (newTabType === 'normal' && !newTableName.trim()) return;
+    if (newTabType === 'riders' && !newTableName) return;
     setIsLoading(true);
     try {
       const response = await fetch('/api/tabs', {
@@ -43,15 +86,19 @@ export default function TabList() {
         },
         body: JSON.stringify({
           name: newTableName.trim(),
+          type: newTabType,
         }),
       });
-
-      if (!response.ok) throw new Error('Failed to create table');
-      
+      if (!response.ok) {
+        const err = await response.json();
+        alert(err.error || 'Failed to create table');
+        throw new Error('Failed to create table');
+      }
       const newTab = await response.json();
       setTabs(prev => [...prev, newTab]);
       setShowNewTableModal(false);
       setNewTableName('');
+      setNewTabType('normal');
     } catch (error) {
       console.error('Error creating table:', error);
     } finally {
@@ -111,16 +158,21 @@ export default function TabList() {
       </div>
 
       <ul className="space-y-2">
-        {filteredTabs.length > 0 ? filteredTabs.map((tab) => (
-          <li
-            key={tab.id}
-            className="p-4 border rounded shadow-sm bg-white dark:bg-gray-800 cursor-pointer hover:bg-gray-100"
-            onClick={() => setSelectedTabId(tab.id)}
-          >
-            <p className="font-semibold">{tab.name || 'Untitled Tab'}</p>
-            <p className="text-sm text-gray-500">Opened at {new Date(tab.createdAt).toLocaleTimeString()}</p>
-          </li>
-        )) : (
+        {filteredTabs.length > 0 ? filteredTabs.map((tab) => {
+          // Only show riders tabs to admin
+          if (tab.type === 'riders' && session?.user?.role !== 'admin') return null;
+          return (
+            <li
+              key={tab.id}
+              className="p-4 border rounded shadow-sm bg-white dark:bg-gray-800 cursor-pointer hover:bg-gray-100"
+              onClick={() => setSelectedTabId(tab.id)}
+            >
+              <p className="font-semibold">{tab.name || 'Untitled Tab'}</p>
+              <p className="text-sm text-gray-500">Opened at {new Date(tab.createdAt).toLocaleTimeString()}</p>
+              {tab.type === 'riders' && <span className="text-xs text-blue-600 font-bold ml-2">Riders</span>}
+            </li>
+          );
+        }) : (
           <div className='flex justify-between items-center'>
             <h2 className='text-2xl text-gray-500 font-bold'>No open tabs</h2>
           </div>
@@ -134,23 +186,57 @@ export default function TabList() {
             <h3 className="text-xl font-bold mb-4">Open New Table</h3>
             <div className="space-y-4">
               <div>
-                <label htmlFor="tableName" className="block text-sm font-medium mb-1">
-                  Table Name
+                <label htmlFor="tabType" className="block text-sm font-medium mb-1">
+                  Tab Type
                 </label>
-                <input
-                  type="text"
-                  id="tableName"
-                  value={newTableName}
-                  onChange={(e) => setNewTableName(e.target.value)}
-                  placeholder="Enter table name"
+                <select
+                  id="tabType"
+                  value={newTabType}
+                  onChange={e => {
+                    setNewTabType(e.target.value as 'normal' | 'riders');
+                    setNewTableName('');
+                  }}
                   className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
-                />
+                >
+                  <option value="normal">Normal</option>
+                  {session?.user?.role === 'admin' && <option value="riders">Riders</option>}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tableName" className="block text-sm font-medium mb-1">
+                  {newTabType === 'riders' ? 'Riders Name' : 'Table Name'}
+                </label>
+                {newTabType === 'riders' ? (
+                  <select
+                    id="ridersName"
+                    value={newTableName}
+                    onChange={e => setNewTableName(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+                  >
+                    <option value="">Select Riders Name</option>
+                    {RIDERS_NAMES.map(name => (
+                      <option key={name} value={name} disabled={usedRidersNames.includes(name)}>
+                        {name} {usedRidersNames.includes(name) ? '(In Use)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    id="tableName"
+                    value={newTableName}
+                    onChange={(e) => setNewTableName(e.target.value)}
+                    placeholder="Enter table name"
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none"
+                  />
+                )}
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   onClick={() => {
                     setShowNewTableModal(false);
                     setNewTableName('');
+                    setNewTabType('normal');
                   }}
                   className="px-4 py-2 border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
                 >
@@ -158,7 +244,7 @@ export default function TabList() {
                 </button>
                 <button
                   onClick={handleCreateTable}
-                  disabled={isLoading || !newTableName.trim()}
+                  disabled={isLoading || (newTabType === 'normal' && !newTableName.trim()) || (newTabType === 'riders' && (!newTableName || usedRidersNames.includes(newTableName)))}
                   className="bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-opacity-90 transition-colors disabled:opacity-50"
                 >
                   {isLoading ? 'Creating...' : 'Create Table'}
