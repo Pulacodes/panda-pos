@@ -32,14 +32,8 @@ export async function POST(req: NextRequest) {
 
     // Check if user has an active shift (skip for riders tabs)
     if (!isRidersTab) {
-      const activeShift = await db
-        .select()
-        .from(shifts)
-        .where(and(
-          eq(shifts.user_id, user.id),
-          eq(shifts.status, 'active')
-        ))
-        .then(rows => rows[0]);
+      const activeShift = await db.select().from(shifts).where(and(eq(shifts.user_id, user.id),
+          eq(shifts.status, 'active'))).then(rows => rows[0]);
 
       if (!activeShift) {
         return NextResponse.json({ error: 'No active shift found. Please start a shift before processing orders.' }, { status: 403 });
