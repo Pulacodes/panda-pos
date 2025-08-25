@@ -49,6 +49,7 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [showReceipt, setShowReceipt] = useState(false);
   const [paymentMethod] = useState("Cash");
+  const [placedOrders, setPlacedOrders] = useState<CartItem[][]>([]);
   const [barcodeInput, setBarcodeInput] = useState('');
   
   // New state for enhanced payment system
@@ -257,6 +258,23 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
       console.error('Error updating item quantity:', error);
     }
   };
+  const handleVoidOrder = (orderIndex: number) => {
+  if (session?.user?.role !== 'admin') {
+    const pin = prompt('Enter admin PIN:');
+    if (pin !== '1234') { // replace with real secure check
+      alert('Invalid PIN');
+      return;
+    }
+  }
+
+  // Return items to cart
+  const voidedOrder = placedOrders[orderIndex];
+  setCart(prev => [...prev, ...voidedOrder]);
+
+  // Remove from placedOrders
+  setPlacedOrders(prev => prev.filter((_, i) => i !== orderIndex));
+};
+  
   const handleCategoryFilter = (category: string) => {
     setSelectedCategory(category);
   };
@@ -282,6 +300,19 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
   const handlePrint = () => {
     setShowReceipt(true);
   };
+  const handlePlaceOrder = () => {
+  if (cart.length === 0) return;
+
+  // Move current cart to placedOrders
+  setPlacedOrders(prev => [...prev, cart]);
+
+  // Print slip
+  setShowReceipt(true);
+
+  // Clear cart
+  setCart([]);
+};
+
 
   const handleCheckout = () => {
     setPaymentMethods([]);
@@ -552,6 +583,14 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
                         </div>
                       </div>
                     )}
+                    <button
+  onClick={handlePlaceOrder}
+  className="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
+  disabled={cart.length === 0}
+>
+  Place Order
+</button>
+
                     
                     <div className="space-y-2">
                       <button
@@ -575,6 +614,30 @@ const NightclubOrders = ({ tabId, onClose, onRefresh }: TabItemsModalProps) => {
           </div>
         </div>
       </div>
+      {/* Placed Orders Section */}
+{placedOrders.length > 0 && (
+  <div className="mt-8 bg-white rounded-lg p-6 shadow">
+    <h2 className="text-xl font-bold mb-4">Placed Orders</h2>
+    {placedOrders.map((order, index) => (
+      <div key={index} className="mb-4 p-4 border rounded-lg">
+        <h3 className="font-semibold mb-2">Order #{index + 1}</h3>
+        {order.map(item => (
+          <div key={item.id} className="flex justify-between">
+            <span>{item.productName} x {item.quantity}</span>
+            <span>M{(item.quantity * item.retailPrice).toFixed(2)}</span>
+          </div>
+        ))}
+        <button
+          onClick={() => handleVoidOrder(index)}
+          className="mt-2 bg-red-500 text-white px-4 py-1 rounded"
+        >
+          Void Order
+        </button>
+      </div>
+    ))}
+  </div>
+)}
+
 
       {/* Checkout Modal */}
       {showModal && (
